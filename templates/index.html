@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake News Detector</title>
+  <style>
+    :root { --ink:#111827; --muted:#6b7280; --accent:#4338ca; --line:#e5e7eb; --bad:#b91c1c; --mid:#b45309; --good:#047857; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; color:var(--ink); background:#f5f7ff; }
+    header { max-width:840px; margin:0 auto; padding:48px 24px 12px; }
+    h1 { margin:0 0 8px; font-size:2.1rem; }
+    p.lead { margin:0; color:var(--muted); }
+    main { max-width:840px; margin:0 auto; padding:20px 24px 60px; }
+    textarea { width:100%; min-height:200px; padding:14px; border:1px solid var(--line); border-radius:12px; font:inherit; }
+    button { margin-top:12px; background:var(--accent); color:#fff; border:0; padding:12px 22px; border-radius:9px; font:inherit; font-weight:600; cursor:pointer; }
+    #result { margin-top:24px; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px; }
+    .score { font-size:2.6rem; font-weight:700; margin:0; }
+    .label { text-transform:uppercase; letter-spacing:.08em; font-size:.8rem; font-weight:700; }
+    .label.bad { color:var(--bad); } .label.mid { color:var(--mid); } .label.good { color:var(--good); }
+    .meta { color:var(--muted); margin:6px 0 16px; }
+    ul { padding-left:20px; }
+    li { margin:6px 0; }
+    .disclaimer { font-size:.82rem; color:var(--muted); margin-top:16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fake News Detector</h1>
+    <p class="lead">Style heuristics, with every reason shown. Not a fact checker.</p>
+  </header>
+  <main>
+    <textarea id="text" placeholder="Paste a headline, social post or article excerpt..."></textarea>
+    <button id="run">Analyse text</button>
+    <section id="result"></section>
+  </main>
+  <script>
+    const button = document.getElementById("run");
+    const result = document.getElementById("result");
+    button.addEventListener("click", async () => {
+      result.innerHTML = "<p>Analysing...</p>";
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: document.getElementById("text").value })
+      });
+      const data = await response.json();
+      if (!response.ok) { result.innerHTML = "<p>" + data.error + "</p>"; return; }
+      const kind = data.score >= 65 ? "bad" : data.score >= 35 ? "mid" : "good";
+      const panel = document.createElement("div");
+      panel.className = "panel";
+      panel.innerHTML = "<p class='score'>" + data.score + "/100</p>" +
+        "<div class='label " + kind + "'>" + data.label + "</div>" +
+        "<p class='meta'>Confidence " + data.confidence + "% - " + data.features.words + " words</p>" +
+        "<ul></ul><p class='disclaimer'>Heuristic style check only. Verify claims with primary sources.</p>";
+      data.reasons.forEach((reason) => {
+        const li = document.createElement("li");
+        li.textContent = reason.detail + " (" + (reason.points > 0 ? "+" : "") + reason.points + ")";
+        panel.querySelector("ul").appendChild(li);
+      });
+      result.innerHTML = "";
+      result.appendChild(panel);
+    });
+  </script>
+</body>
+</html>
